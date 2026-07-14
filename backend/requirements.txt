@@ -1,0 +1,13 @@
+# KOTONOHA backend — зависимости (Python 3.9+, Django 4.2 LTS)
+Django>=4.2,<4.3
+djangorestframework>=3.14,<3.16
+djangorestframework-simplejwt>=5.3,<5.4
+django-cors-headers>=4.3,<4.5
+django-jazzmin>=3.0,<3.1
+django-environ>=0.11,<0.12
+django-filter>=23.5,<24.0
+Pillow>=10.0,<11.0
+
+# ── Прод (Docker): WSGI-сервер и драйвер PostgreSQL ──
+gunicorn>=22.0,<23.0
+psycopg2-binary>=2.9,<2.10

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Документация API · KOTONOHA</title>
+  <style>
+    :root {
+      --shu: #d7382a; --shu-deep: #b32a20; --ai: #1f4e6b; --matcha: #7e8d3a;
+      --kin: #c19a4b; --sumi: #1c1a17; --soft: #5c554c;
+      --washi: #f4ece0; --card: #fbf6ec; --line: rgba(28,26,23,.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: var(--sumi); background:
+        radial-gradient(900px 480px at 85% -8%, rgba(215,56,42,.07), transparent 60%),
+        var(--washi);
+      font-family: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+      line-height: 1.6; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 40px 24px 80px; }
+    header { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+    .hanko {
+      width: 56px; height: 56px; border-radius: 14px; background: var(--shu);
+      color: var(--card); display: grid; place-items: center; font-size: 32px;
+      font-family: "Hiragino Mincho ProN","Yu Mincho","Songti SC",serif;
+      box-shadow: 0 10px 24px -14px rgba(215,56,42,.7); transform: rotate(-2deg);
+    }
+    h1 { font-family: "Hiragino Mincho ProN","Yu Mincho",serif; font-size: 30px; margin: 0; }
+    .sub { color: var(--soft); font-size: 14px; margin: 2px 0 0; }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 8px; }
+    .pill {
+      background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+      padding: 6px 14px; font-size: 13px; color: var(--soft);
+    }
+    .pill b { color: var(--sumi); }
+    /* Полноценная рамка вместо боковой цветной полоски-акцента. */
+    .auth-note {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 12px; padding: 14px 18px; margin: 18px 0 28px; font-size: 14px;
+    }
+    .auth-note code { background: rgba(31,78,107,.1); color: var(--ai); padding: 2px 7px;
+      border-radius: 6px; font-size: 13px; }
+    .quick { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 30px; }
+    .quick a {
+      text-decoration: none; font-size: 13px; font-weight: 600; color: var(--ai);
+      background: rgba(31,78,107,.08); border: 1px solid rgba(31,78,107,.25);
+      padding: 7px 14px; border-radius: 999px; transition: .15s;
+    }
+    .quick a:hover { background: var(--ai); color: var(--card); }
+    section { margin-bottom: 30px; }
+    h2 {
+      font-family: "Hiragino Mincho ProN","Yu Mincho",serif; font-size: 19px;
+      margin: 0 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--line);
+    }
+    table { width: 100%; border-collapse: collapse; background: var(--card);
+      border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    th, td { text-align: left; padding: 12px 14px; font-size: 14px; vertical-align: top; }
+    th { background: rgba(28,26,23,.04); color: var(--soft); font-size: 12px;
+      text-transform: uppercase; letter-spacing: .06em; }
+    tr + tr td { border-top: 1px solid var(--line); }
+    tbody tr:hover { background: rgba(215,56,42,.04); }
+    .method { display: inline-block; min-width: 56px; text-align: center; font-weight: 700;
+      font-size: 11px; letter-spacing: .04em; padding: 4px 8px; border-radius: 7px;
+      color: #fff; white-space: nowrap; }
+    .m-GET { background: var(--matcha); }
+    .m-POST { background: var(--ai); }
+    .m-mixed { background: var(--kin); }
+    .m-none { background: #9a8c98; }
+    code.path { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px;
+      color: var(--shu-deep); word-break: break-all; }
+    .access { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 999px;
+      background: rgba(28,26,23,.06); color: var(--soft); white-space: nowrap; }
+    footer { margin-top: 40px; text-align: center; color: var(--soft); font-size: 13px; }
+    a.back { color: var(--shu); font-weight: 600; text-decoration: none; }
+    @media (max-width: 600px) {
+      th:nth-child(4), td:nth-child(4) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="hanko">言</div>
+      <div>
+        <h1>Документация API</h1>
+        <p class="sub">ことのは · KOTONOHA — REST API для платформы изучения японского</p>
+      </div>
+    </header>
+
+    <div class="meta">
+      <span class="pill">Версия: <b>v1</b></span>
+      <span class="pill">Маршрутов: <b>{{ total_routes }}</b></span>
+      <span class="pill">Формат: <b>JSON</b></span>
+      <span class="pill">Авторизация: <b>JWT (Bearer)</b></span>
+    </div>
+
+    <div class="auth-note">
+      🔐 Защищённые эндпойнты требуют заголовок
+      <code>Authorization: Bearer &lt;access&gt;</code>.
+      Получите токен на <code>/api/auth/login/</code> и обновляйте его через
+      <code>/api/auth/refresh/</code>.
+    </div>
+
+    {% if quick_links %}
+    <div class="quick">
+      {% for label, url in quick_links %}
+        <a href="{{ url }}">{{ label }} ↗</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% for group in groups %}
+    <section>
+      <h2>{{ group.title }}</h2>
+      <table>
+        <thead>
+          <tr><th>Метод</th><th>Путь</th><th>Доступ</th><th>Описание</th></tr>
+        </thead>
+        <tbody>
+          {% for ep in group.endpoints %}
+          <tr>
+            <td>
+              {% if ep.method == "GET" %}<span class="method m-GET">GET</span>
+              {% elif ep.method == "POST" %}<span class="method m-POST">POST</span>
+              {% elif ep.method == "—" %}<span class="method m-none">—</span>
+              {% else %}<span class="method m-mixed">{{ ep.method }}</span>{% endif %}
+            </td>
+            <td><code class="path">{{ ep.path }}</code></td>
+            <td><span class="access">{{ ep.access }}</span></td>
+            <td>{{ ep.description }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endfor %}
+
+    <footer>
+      <p><a class="back" href="/admin/">← Вернуться в админку</a></p>
+      <p>KOTONOHA · 言の葉 · © 2026</p>
+    </footer>
+  </div>
+</body>
+</html>

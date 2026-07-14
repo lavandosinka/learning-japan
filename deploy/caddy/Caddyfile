@@ -1,0 +1,33 @@
+# KOTONOHA — reverse-proxy, авто-TLS (Let's Encrypt) и отдача статики.
+# DOMAIN и LETSENCRYPT_EMAIL приходят из окружения контейнера (см. docker-compose).
+
+{$DOMAIN} {
+	tls {$LETSENCRYPT_EMAIL}
+
+	encode zstd gzip
+
+	# Статика Django-админки/jazzmin — из общего volume (collectstatic пишет туда).
+	# handle_path срезает префикс: /static/admin/... → /srv/static/admin/...
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	# Пользовательские загрузки
+	handle_path /media/* {
+		root * /srv/media
+		file_server
+	}
+
+	# API, админка и login браузерного API → gunicorn
+	@backend path /api/* /admin/* /api-auth/*
+	handle @backend {
+		reverse_proxy web:8000
+	}
+
+	# Всё остальное — собранный SPA (HashRouter, SPA-fallback не нужен)
+	handle {
+		root * /srv/frontend
+		file_server
+	}
+}

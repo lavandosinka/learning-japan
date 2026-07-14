@@ -1,0 +1,15 @@
+# Не тащим в образ бэкенда лишнее
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+db.sqlite3
+*.sqlite3
+media/
+staticfiles/
+.env
+.env.*
+!.env.example
+.git/
+.DS_Store

@@ -1,0 +1,149 @@
+/* KOTONOHA CMS: фирменные штрихи поверх Jazzmin/AdminLTE.
+   Палитра: вермильон 朱 #d7382a, индиго 藍 #1f4e6b, бумага #f4ece0. */
+
+:root {
+  --k-shu: #d7382a;
+  --k-shu-deep: #b32a20;
+  --k-ai: #1f4e6b;
+  --k-washi: #f6f0e6;
+}
+
+/* Тёплый бумажный фон рабочей области */
+.content-wrapper { background-color: var(--k-washi) !important; }
+
+/* Брендовый вермильон для навбара и кнопок */
+.navbar-danger { background: linear-gradient(90deg, var(--k-shu), var(--k-shu-deep)) !important; }
+.btn-danger, .bg-danger { background-color: var(--k-shu) !important; border-color: var(--k-shu) !important; }
+.btn-danger:hover { background-color: var(--k-shu-deep) !important; border-color: var(--k-shu-deep) !important; }
+a, a:hover { color: var(--k-ai); }
+
+/* Логотип-печать (ханко) в шапке бренда */
+.brand-link .brand-text { font-weight: 700; letter-spacing: .04em; }
+
+/* Карточки и заголовки */
+.card { border-radius: 12px; border: 1px solid rgba(28,26,23,.08); box-shadow: 0 10px 24px -18px rgba(28,26,23,.4); }
+.card-primary.card-outline { border-top: 3px solid var(--k-shu); }
+.main-header.navbar { box-shadow: 0 6px 18px -12px rgba(0,0,0,.5); }
+
+/* Таблицы списков: мягкое выделение строки */
+table.table-striped tbody tr:hover { background-color: rgba(215,56,42,.06) !important; }
+
+/* Бейдж-чип статуса публикации */
+.field-published_badge span, .field-correct_badge span {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+}
+
+/* Превью цвета акцента урока/духа */
+.k-swatch { display:inline-block; width:18px; height:18px; border-radius:4px; vertical-align:middle;
+  border:1px solid rgba(0,0,0,.15); margin-right:6px; }
+
+/* Крупный глиф (кана/кандзи) в списках */
+.k-glyph { font-size: 22px; line-height: 1; }
+
+/* Кнопка действия "опубликовать" чуть заметнее */
+.sidebar-dark-danger .nav-sidebar > .nav-item > .nav-link.active {
+  background-color: var(--k-shu) !important;
+}
+
+/* Выравнивание полей форм редактирования.
+   Jazzmin рендерит сгруппированные поля как несколько пар «label.col-sm-3 +
+   .fieldBox» в одной .row, из-за чего виджеты съезжают, а узкие подписи
+   переносятся по словам. Делаем поля вертикальными: подпись над полем, на всю
+   ширину. Скоупим строго по body.change-form, чтобы не задеть списки/фильтры.
+   Табличные inline (варианты ответа и т.п.) не затрагиваются: у них нет
+   структуры .form-group > .row. */
+body.change-form .form-group > .row { display: block; margin: 0; }
+
+body.change-form .form-group > .row > label,
+body.change-form .form-group > .row > .col-form-label {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  flex: none;
+  text-align: left !important;
+  padding: 0 0 .35rem 0;
+  font-weight: 600;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+body.change-form .form-group > .row > .fieldBox {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  flex: none;
+  margin: 0 0 1.1rem 0;
+}
+body.change-form .form-group > .row > .fieldBox:last-child { margin-bottom: 0; }
+
+/* Сами виджеты аккуратной ширины, не растягиваем на всю страницу */
+body.change-form .fieldBox input[type="text"],
+body.change-form .fieldBox input[type="number"],
+body.change-form .fieldBox input[type="email"],
+body.change-form .fieldBox input[type="url"],
+body.change-form .fieldBox input[type="password"],
+body.change-form .fieldBox select,
+body.change-form .fieldBox textarea {
+  width: 100%;
+  max-width: 540px;
+}
+
+/* Чекбоксы (например, «опубликован», «правильный») без растягивания */
+body.change-form .fieldBox input[type="checkbox"] { width: auto; max-width: none; }
+
+/* Подсказки и ошибки под полем: ровный отступ */
+body.change-form .fieldBox .help,
+body.change-form .fieldBox .helptext { margin: .25rem 0 0; }
+
+/* Бренд в сайдбаре: уместить «KOTONOHA CMS» по ширине, ровные отступы. */
+.brand-link { padding: .7rem 1rem; display: flex; align-items: center; }
+.brand-link .brand-image {
+  max-height: 34px; width: 34px; margin: 0 .6rem 0 0; opacity: 1; box-shadow: none;
+}
+.brand-link .brand-text {
+  font-size: .98rem !important; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+}
+
+/* Свёрнутый сайдбар: иконки и логотип по центру (по умолчанию съезжают
+   вправо из-за асимметричных полей иконки). Применяем, только когда меню
+   свёрнуто и не раскрыто наведением. */
+.sidebar-collapse .main-sidebar:not(:hover) .nav-sidebar > .nav-item > .nav-link {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  text-align: center;
+}
+.sidebar-collapse .main-sidebar:not(:hover) .nav-sidebar .nav-icon {
+  margin: 0 auto !important;
+  float: none;
+  width: 100%;
+  text-align: center;
+}
+.sidebar-collapse .main-sidebar:not(:hover) .brand-link {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+/* В свёрнутом виде прячем текст бренда, иначе он выдавливает логотип за пределы
+   узкого сайдбара и тот пропадает. Оставляем только логотип, по центру. */
+.sidebar-collapse .main-sidebar:not(:hover) .brand-link .brand-text {
+  display: none;
+}
+.sidebar-collapse .main-sidebar:not(:hover) .brand-link .brand-image {
+  margin: 0 auto !important;
+  float: none;
+}
+
+/* Кнопки сохранения в боковой колонке формы: jazzmin задаёт фиксированную
+   ширину + white-space:pre + overflow:clip, из-за чего длинный текст обрезается
+   («Сохранить и продолжить редактирование»). Разрешаем перенос и авто-высоту. */
+body.change-form .btn.form-control {
+  white-space: normal !important;
+  overflow: visible !important;
+  height: auto !important;
+  min-height: 38px;
+  padding-top: .5rem;
+  padding-bottom: .5rem;
+  line-height: 1.25;
+  text-align: center;
+}

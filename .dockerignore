@@ -1,0 +1,20 @@
+# Контекст сборки Caddy — это корень репозитория. Исключаем тяжёлое/ненужное.
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/*.py[cod]
+frontend/dist/
+backend/staticfiles/
+backend/media/
+backend/db.sqlite3
+**/*.sqlite3
+.git/
+.dev/
+.claude/
+.impeccable/
+assets/
+docs/
+**/.env
+**/.env.*
+!**/.env.example
+.DS_Store

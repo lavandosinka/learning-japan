@@ -1,0 +1,48 @@
+# ── macOS ──
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+
+# ── Editors / local tooling ──
+.claude/
+.dev/
+.impeccable/
+.vscode/
+.idea/
+*.swp
+
+# ── Secrets / env (keep *.example templates) ──
+# Реальные секреты — только в .env на сервере (игнорируется).
+# .env.prod хранится в репозитории как пустой шаблон (без секретов).
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.prod
+*.pem
+*.key
+id_rsa*
+
+# ── Python / Django (backend) ──
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+db.sqlite3
+*.sqlite3
+/backend/media/
+/backend/staticfiles/
+
+# ── Node / Vite (frontend) ──
+node_modules/
+frontend/dist/
+dist/
+npm-debug.log*
+yarn-error.log*
+
+# ── Misc ──
+*.log
+.cache/
