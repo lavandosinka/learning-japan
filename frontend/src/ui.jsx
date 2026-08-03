@@ -76,16 +76,60 @@ const REFERENCE = [
   { to: "/read", glyph: "読", label: "Чтение", hint: "Тексты с фуриганой" },
 ];
 
+/* Переключатель темы: солнце садится за Фудзи, из-за неё выходит луна.
+   Вся смена состояния — на CSS по data-theme, здесь только запись темы. */
+function ThemeToggle() {
+  const [theme, setTheme] = useState(getTheme);
+  const dark = theme === "dark";
+
+  return (
+    <button
+      type="button" className="theme-switch" role="switch" aria-checked={dark}
+      aria-label="Тёмная тема" title={dark ? "Светлая тема" : "Тёмная тема"}
+      onClick={() => setTheme(applyTheme(dark ? "light" : "dark"))}
+    >
+      <svg viewBox="0 0 58 32" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="ts-day" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffd8a3" />
+            <stop offset="1" stopColor="#f7e6d0" />
+          </linearGradient>
+          <linearGradient id="ts-night" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#1d1d33" />
+            <stop offset="1" stopColor="#0c0c12" />
+          </linearGradient>
+          <clipPath id="ts-clip"><rect x="0" y="0" width="58" height="32" rx="16" /></clipPath>
+        </defs>
+        <g clipPath="url(#ts-clip)">
+          <rect className="ts-sky ts-day" width="58" height="32" fill="url(#ts-day)" />
+          <rect className="ts-sky ts-night" width="58" height="32" fill="url(#ts-night)" />
+          <g className="ts-stars">
+            <circle cx="12" cy="8" r="0.8" /><circle cx="20" cy="14" r="0.6" />
+            <circle cx="8" cy="18" r="0.6" /><circle cx="46" cy="22" r="0.7" />
+            <circle cx="24" cy="5" r="0.6" />
+          </g>
+          {/* Светило: днём — плоский диск 日の丸, ночью кратер вырезает серп. */}
+          <g className="ts-orb">
+            <circle className="ts-disc" r="5.6" />
+            <circle className="ts-crater" cx="2.6" cy="-2.2" r="4.7" />
+          </g>
+          <path className="ts-mount" d="M-3 32C9 31.4 16.5 27.5 22.6 18.4 25.4 14.2 27.7 11.4 29 11c1.3.4 3.6 3.2 6.4 7.4 6.1 9.1 13.6 13 25.6 13.6Z" />
+          <path className="ts-snow" d="M23.6 17.2C25.6 13.6 28 11.3 29 11c1 .3 3.4 2.6 5.4 6.2-1.1-.7-1.8-.1-2.5.5-.7.6-1.4.4-2-.3-.6.7-1.3.9-2 .3-.7-.6-1.4-1.2-2.5-.5Z" />
+        </g>
+        <rect className="ts-ring" x="0.5" y="0.5" width="57" height="31" rx="15.5" />
+      </svg>
+    </button>
+  );
+}
+
 export function TopBar() {
   const { user, logout } = useAuth();
   const loc = useLocation();
   const navigate = useNavigate();
-  const [theme, setTheme] = useState(getTheme);
   const [menu, setMenu] = useState(null);      // "ref" | "account" | null
   const [drawer, setDrawer] = useState(false);
   const barRef = useRef(null);
 
-  const toggleTheme = () => setTheme(applyTheme(theme === "dark" ? "light" : "dark"));
   const closeAll = useCallback(() => { setMenu(null); setDrawer(false); }, []);
 
   // Смена адреса закрывает всё открытое, иначе меню висит поверх новой страницы.
@@ -145,13 +189,7 @@ export function TopBar() {
       </nav>
 
       <div className="topbar-side">
-        <button
-          type="button" className="icon-btn" onClick={toggleTheme}
-          title={theme === "dark" ? "Светлая тема" : "Тёмная тема"}
-          aria-label={theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему"}
-        >
-          {theme === "dark" ? "☀" : "☾"}
-        </button>
+        <ThemeToggle />
 
         {user ? (
           <div className="drop">

@@ -225,9 +225,9 @@ img { max-width: 100%; }
 .drop-item.danger, .drop-item.danger .drop-glyph { color: var(--accent); }
 .drop-sep { height: 1px; margin: 5px 10px; border: 0; background: var(--border); }
 
-.topbar-side { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.topbar-side { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .icon-btn {
-  display: grid; place-items: center; width: 36px; height: 36px; flex: none;
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
   color: var(--text-muted); font-size: 15px;
   transition: transform var(--dur-1) var(--ease), border-color var(--dur-2) var(--ease),
@@ -235,7 +235,45 @@ img { max-width: 100%; }
 }
 .icon-btn:hover { transform: translateY(-2px); color: var(--accent-2); border-color: var(--border-strong); }
 .icon-btn:active { transform: translateY(0) scale(0.95); }
-.btn-sm { padding: 9px 17px; font-size: 13.5px; }
+/* Переключатель темы: 日は富士に沈む — солнце садится за Фудзи, восходит луна.
+   Позиции светила и цвета переключает тема, поэтому JS ничего не анимирует. */
+.theme-switch {
+  width: 58px; height: 32px; flex: none; padding: 0;
+  border: 0; background: none; border-radius: 999px; line-height: 0;
+  transition: transform var(--dur-1) var(--ease);
+}
+.theme-switch:hover { transform: translateY(-2px); }
+.theme-switch:active { transform: translateY(0) scale(0.96); }
+.theme-switch svg { display: block; width: 58px; height: 32px; overflow: visible; }
+
+.ts-sky { transition: opacity var(--dur-3) var(--ease); }
+.ts-ring { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+
+/* Ночь — база темы приложения. */
+.ts-day { opacity: 0; }
+.ts-night { opacity: 1; }
+.ts-stars circle { fill: #fdfbe8; opacity: 0.85; }
+.ts-mount { fill: #33335a; }
+.ts-snow { fill: #7b7bb0; }
+.ts-disc { fill: #f3d99b; }
+.ts-crater { fill: #16162a; opacity: 1; }
+.ts-orb { transform: translate(44px, 10px); }
+
+/* День — светило слева, 日の丸 над синей горой. */
+:root[data-theme="light"] .ts-day { opacity: 1; }
+:root[data-theme="light"] .ts-night { opacity: 0; }
+:root[data-theme="light"] .ts-stars { opacity: 0; }
+:root[data-theme="light"] .ts-mount { fill: #6f6488; }
+:root[data-theme="light"] .ts-snow { fill: #fdf8f0; }
+:root[data-theme="light"] .ts-disc { fill: #d7382a; }
+:root[data-theme="light"] .ts-crater { opacity: 0; }
+:root[data-theme="light"] .ts-orb { transform: translate(14px, 11px); }
+
+/* Светило ныряет за гору — потому переход длиннее смены цветов. */
+.ts-orb { transition: transform 620ms var(--ease-out); }
+.ts-stars, .ts-crater, .ts-mount, .ts-snow, .ts-disc {
+  transition: opacity var(--dur-3) var(--ease), fill var(--dur-3) var(--ease);
+}
 
 /* Кнопка аккаунта: дух-проводник, имя, уровень и XP — и она же вход в меню. */
 .acct {
@@ -385,6 +423,8 @@ img { max-width: 100%; }
   border-color: var(--accent); color: var(--accent); box-shadow: none;
 }
 .btn-lg { padding: 17px 32px; font-size: 17px; }
+/* Компактный размер для шапки — вровень с иконками, не крупнее их. */
+.btn-sm { padding: 7px 15px; font-size: 13px; line-height: 1.4; gap: 6px; }
 .btn.block { display: flex; width: 100%; margin-bottom: 10px; }
 
 .link { color: var(--accent); font-weight: 600; }
