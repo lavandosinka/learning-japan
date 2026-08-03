@@ -55,6 +55,20 @@ class StudentProfile(models.Model):
     skill_vocab = _skill_field("навык: словарь")
 
     placement_completed = models.BooleanField("тест пройден", default=False)
+    jlpt_level = models.CharField(
+        "уровень JLPT", max_length=4, blank=True,
+        help_text="Определяется вводным тестом: N5…N1 (или KANA до N5).",
+    )
+    cefr_level = models.CharField("уровень CEFR", max_length=4, blank=True)
+
+    # Дневная цель и «заморозка» серии (одна в неделю, как у Duolingo).
+    daily_goal = models.PositiveSmallIntegerField("дневная цель, XP", default=50)
+    daily_xp = models.PositiveIntegerField("XP за сегодня", default=0)
+    daily_xp_date = models.DateField("день дневного счётчика", null=True, blank=True)
+    streak_freezes = models.PositiveSmallIntegerField("заморозок серии", default=1)
+    streak_freeze_granted = models.DateField("заморозка выдана", null=True, blank=True)
+    best_streak = models.PositiveIntegerField("рекорд серии", default=0)
+
     created_at = models.DateTimeField("создан", auto_now_add=True)
     updated_at = models.DateTimeField("обновлён", auto_now=True)
 

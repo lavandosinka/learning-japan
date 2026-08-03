@@ -1,5 +1,6 @@
-"""Модели прогресса студента: результаты теста, прогресс уроков, лента активности."""
+"""Модели прогресса студента: результаты теста, прогресс уроков, лента активности, SRS."""
 from django.db import models
+from django.utils import timezone
 
 
 class PlacementResult(models.Model):
@@ -19,6 +20,12 @@ class PlacementResult(models.Model):
     score = models.PositiveSmallIntegerField("балл", default=0)
     total = models.PositiveSmallIntegerField("всего вопросов", default=0)
     skills_snapshot = models.JSONField("профиль навыков (снимок)", default=dict, blank=True)
+    jlpt_level = models.CharField("уровень JLPT", max_length=4, blank=True)
+    cefr_level = models.CharField("уровень CEFR", max_length=4, blank=True)
+    sections_snapshot = models.JSONField(
+        "разбивка по секциям (снимок)", default=dict, blank=True,
+        help_text="Точность по vocab / grammar / reading / listening, %.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -83,6 +90,58 @@ class ActivityLog(models.Model):
 
     def __str__(self):
         return f"{self.profile.user} · {self.activity_type} · +{self.xp}"
+
+
+class SrsCard(models.Model):
+    """
+    Карточка интервального повторения (алгоритм SM-2).
+
+    Одна запись = одна пара «студент × изучаемый элемент». Элемент задан парой
+    (deck, item_id): обобщённая ссылка вместо четырёх почти одинаковых таблиц.
+    """
+
+    class Deck(models.TextChoices):
+        VOCAB = "vocab", "Лексика"
+        KANJI = "kanji", "Кандзи"
+        KANA = "kana", "Кана"
+        GRAMMAR = "grammar", "Грамматика"
+
+    class State(models.TextChoices):
+        NEW = "new", "Новая"
+        LEARNING = "learning", "Изучается"
+        REVIEW = "review", "На повторении"
+
+    profile = models.ForeignKey(
+        "accounts.StudentProfile", on_delete=models.CASCADE,
+        related_name="srs_cards", verbose_name="профиль",
+    )
+    deck = models.CharField("колода", max_length=8, choices=Deck.choices)
+    item_id = models.PositiveIntegerField("id элемента")
+
+    state = models.CharField("состояние", max_length=8, choices=State.choices,
+                             default=State.NEW)
+    # SM-2: коэффициент лёгкости не опускается ниже 1.3.
+    ease = models.FloatField("коэффициент лёгкости", default=2.5)
+    interval_days = models.PositiveIntegerField("интервал, дней", default=0)
+    repetitions = models.PositiveSmallIntegerField("успешных повторений подряд", default=0)
+    lapses = models.PositiveSmallIntegerField("срывов", default=0)
+    reviews = models.PositiveIntegerField("всего повторений", default=0)
+    due_at = models.DateTimeField("следующее повторение", default=timezone.now)
+    last_reviewed_at = models.DateTimeField("последнее повторение", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "SRS-карточка"
+        verbose_name_plural = "SRS-карточки"
+        unique_together = ("profile", "deck", "item_id")
+        ordering = ["due_at", "id"]
+        indexes = [models.Index(fields=["profile", "deck", "due_at"])]
+
+    def __str__(self):
+        return f"{self.profile.user} · {self.deck}#{self.item_id} · {self.get_state_display()}"
+
+    @property
+    def is_due(self) -> bool:
+        return self.due_at <= timezone.now()
 
 
 class StudentAchievement(models.Model):

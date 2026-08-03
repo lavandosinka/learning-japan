@@ -1,5 +1,7 @@
-/* KOTONOHA: графики на инлайновом SVG. Порт assets/js/charts.js без изменений вывода.
-   Каждая функция возвращает строку SVG, которую рендерим через dangerouslySetInnerHTML. */
+/* KOTONOHA: графики на инлайновом SVG.
+   Каждая функция возвращает строку SVG, которую рендерим через dangerouslySetInnerHTML.
+   Цвета берутся из CSS-переменных темы, поэтому графики переключаются
+   вместе со светлой/тёмной палитрой без пересборки разметки. */
 
 function poly(points) {
   return points.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
@@ -24,14 +26,14 @@ export function radar(skills) {
       const rr = (R * r) / 4;
       pts.push([cx + rr * Math.cos(angle(i)), cy + rr * Math.sin(angle(i))]);
     }
-    rings += `<polygon points="${poly(pts)}" fill="none" stroke="rgba(28,26,23,.12)" stroke-width="1"/>`;
+    rings += `<polygon points="${poly(pts)}" fill="none" stroke="var(--border)" stroke-width="1"/>`;
   }
 
   let spokes = "", labelsSvg = "", dataPts = [];
   for (let i = 0; i < n; i++) {
     const ox = cx + R * Math.cos(angle(i));
     const oy = cy + R * Math.sin(angle(i));
-    spokes += `<line x1="${cx}" y1="${cy}" x2="${ox.toFixed(1)}" y2="${oy.toFixed(1)}" stroke="rgba(28,26,23,.12)"/>`;
+    spokes += `<line x1="${cx}" y1="${cy}" x2="${ox.toFixed(1)}" y2="${oy.toFixed(1)}" stroke="var(--border)"/>`;
 
     const v = Math.max(0, Math.min(100, skills[labels[i][0]] || 0)) / 100;
     dataPts.push([cx + R * v * Math.cos(angle(i)), cy + R * v * Math.sin(angle(i))]);
@@ -48,10 +50,10 @@ export function radar(skills) {
 
   return `<svg viewBox="-44 -4 ${size + 88} ${size + 14}" class="chart radar" role="img" aria-label="Профиль навыков">
     ${rings}${spokes}
-    <polygon points="${seed}" fill="rgba(215,56,42,.18)" stroke="#d7382a" stroke-width="2.5" stroke-linejoin="round">
+    <polygon points="${seed}" fill="color-mix(in srgb, var(--accent) 22%, transparent)" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round">
       <animate attributeName="points" from="${seed}" to="${poly(dataPts)}" dur="0.85s" fill="freeze" ${SPL}/>
     </polygon>
-    ${dataPts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="#d7382a" opacity="0">
+    ${dataPts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="var(--accent)" opacity="0">
       <animate attributeName="opacity" from="0" to="1" begin="${(0.45 + i * 0.07).toFixed(2)}s" dur="0.3s" fill="freeze"/>
     </circle>`).join("")}
     ${labelsSvg}
@@ -64,8 +66,8 @@ export function ring(percent, label, sub) {
   const c = 2 * Math.PI * r;
   const dash = (c * p) / 100;
   return `<svg viewBox="0 0 ${size} ${size}" class="chart ring" role="img" aria-label="${label} ${p}%">
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(28,26,23,.10)" stroke-width="14"/>
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#d7382a" stroke-width="14"
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="14"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="14"
       stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${(c - dash).toFixed(1)}"
       transform="rotate(-90 ${cx} ${cy})">
       <animate attributeName="stroke-dasharray" from="0 ${c.toFixed(1)}" to="${dash.toFixed(1)} ${(c - dash).toFixed(1)}" dur="0.9s" fill="freeze" calcMode="spline" keySplines="0.2 0.8 0.2 1"/>
@@ -83,7 +85,7 @@ export function bars(values, labels) {
 
   for (let g = 0; g <= 3; g++) {
     const y = 24 + ((base - 24) * g) / 3;
-    grid += `<line x1="${pad}" y1="${y.toFixed(1)}" x2="${w - pad}" y2="${y.toFixed(1)}" stroke="rgba(28,26,23,.08)"/>`;
+    grid += `<line x1="${pad}" y1="${y.toFixed(1)}" x2="${w - pad}" y2="${y.toFixed(1)}" stroke="var(--border)"/>`;
   }
 
   values.forEach((v, i) => {
@@ -93,7 +95,7 @@ export function bars(values, labels) {
     const bwid = bw * 0.64;
     const today = i === values.length - 1;
     bs += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bwid.toFixed(1)}" height="${bh.toFixed(1)}"
-      rx="4" fill="${today ? "#d7382a" : "#1f4e6b"}" opacity="${today ? 1 : 0.78}">
+      rx="4" fill="${today ? "var(--accent)" : "var(--teal)"}" opacity="${today ? 1 : 0.78}">
       <animate attributeName="height" from="0" to="${bh.toFixed(1)}" dur="0.7s" fill="freeze" calcMode="spline" keySplines="0.2 0.8 0.2 1"/>
       <animate attributeName="y" from="${base}" to="${y.toFixed(1)}" dur="0.7s" fill="freeze" calcMode="spline" keySplines="0.2 0.8 0.2 1"/>
     </rect>`;
@@ -111,8 +113,8 @@ export function donut(value, total, label) {
   const c = 2 * Math.PI * r;
   const dash = c * p;
   return `<svg viewBox="0 0 ${size} ${size}" class="chart donut" role="img" aria-label="${label}">
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(28,26,23,.10)" stroke-width="20"/>
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#7e8d3a" stroke-width="20"
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="20"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--green)" stroke-width="20"
       stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${(c - dash).toFixed(1)}"
       transform="rotate(-90 ${cx} ${cy})">
       <animate attributeName="stroke-dasharray" from="0 ${c.toFixed(1)}" to="${dash.toFixed(1)} ${(c - dash).toFixed(1)}" dur="0.9s" fill="freeze" calcMode="spline" keySplines="0.2 0.8 0.2 1"/>

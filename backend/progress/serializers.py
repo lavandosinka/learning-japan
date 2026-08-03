@@ -1,7 +1,8 @@
 """Сериализаторы прогресса: входные DTO запросов и лента активности."""
 from rest_framework import serializers
 
-from .models import ActivityLog
+from .models import ActivityLog, SrsCard
+from .srs import GRADES
 
 
 class PlacementAnswerSerializer(serializers.Serializer):
@@ -20,6 +21,12 @@ class LessonCompleteSerializer(serializers.Serializer):
 class TrainerAnswerSerializer(serializers.Serializer):
     question_id = serializers.IntegerField()
     option_id = serializers.IntegerField()
+
+
+class SrsReviewSerializer(serializers.Serializer):
+    deck = serializers.ChoiceField(choices=SrsCard.Deck.choices)
+    item_id = serializers.IntegerField(min_value=1)
+    grade = serializers.ChoiceField(choices=list(GRADES.keys()))
 
 
 class ActivityLogSerializer(serializers.ModelSerializer):

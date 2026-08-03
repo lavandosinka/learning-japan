@@ -9,7 +9,10 @@ from django.utils import timezone
 
 from accounts.models import KANA_TOTAL, SKILL_FIELDS
 from content.models import Achievement, Lesson, Question, Spirit, Test
-from .models import ActivityLog, LessonProgress, PlacementResult, StudentAchievement
+
+from . import placement as placement_module
+from . import srs
+from .models import ActivityLog, LessonProgress, PlacementResult, SrsCard, StudentAchievement
 
 
 # достижения
@@ -48,27 +51,62 @@ def check_achievements(profile):
 
 
 # серия (streak)
+def _grant_weekly_freeze(profile, today):
+    """Раз в 7 дней студент получает одну «заморозку» серии (максимум 2 в запасе)."""
+    granted = profile.streak_freeze_granted
+    if granted is None or (today - granted).days >= 7:
+        profile.streak_freezes = min(2, profile.streak_freezes + 1)
+        profile.streak_freeze_granted = today
+
+
 def _touch_streak(profile):
-    """Обновляет серию дней по факту активности сегодня."""
+    """
+    Обновляет серию дней по факту активности сегодня.
+    Пропуск ровно одного дня гасится «заморозкой», если она есть в запасе.
+    """
     today = timezone.localdate()
     last = profile.last_active_date
+    _grant_weekly_freeze(profile, today)
+
     if last == today:
-        return
-    if last == today - timedelta(days=1):
+        return None
+    used_freeze = False
+    if last is None:
+        profile.streak = 1
+    elif last == today - timedelta(days=1):
         profile.streak += 1
+    elif last == today - timedelta(days=2) and profile.streak_freezes > 0:
+        # Пропущен один день — списываем заморозку и сохраняем серию.
+        profile.streak_freezes -= 1
+        profile.streak += 1
+        used_freeze = True
     else:
         profile.streak = 1
+
+    profile.best_streak = max(profile.best_streak, profile.streak)
     profile.last_active_date = today
+    return "freeze" if used_freeze else None
+
+
+def _touch_daily(profile, amount):
+    """Дневной счётчик XP для кольца прогресса на дашборде."""
+    today = timezone.localdate()
+    if profile.daily_xp_date != today:
+        profile.daily_xp_date = today
+        profile.daily_xp = 0
+    profile.daily_xp += max(0, int(amount))
 
 
 def award_xp(profile, amount, activity_type, detail=""):
-    """Начисляет XP, обновляет серию и пишет событие в ленту."""
-    _touch_streak(profile)
+    """Начисляет XP, обновляет серию и дневную цель, пишет событие в ленту."""
+    freeze = _touch_streak(profile)
+    _touch_daily(profile, amount)
     profile.xp += int(amount)
     profile.save()
     ActivityLog.objects.create(
         profile=profile, activity_type=activity_type, detail=detail[:200], xp=int(amount)
     )
+    return freeze
 
 
 # выбор духа
@@ -81,51 +119,56 @@ def spirit_for_score(score):
 
 
 # placement
+# Дух-проводник по определённому уровню JLPT (духи остались образной шкалой уровня).
+SPIRIT_BY_LEVEL = {
+    "KANA": "sparrow", "N5": "fox", "N4": "crane",
+    "N3": "tiger", "N2": "dragon", "N1": "dragon",
+}
+
+
+def spirit_for_level(level):
+    """Дух по коду уровня; при отсутствии — падаем обратно на шкалу порогов."""
+    code = SPIRIT_BY_LEVEL.get(str(level))
+    return (
+        Spirit.objects.filter(code=code).first()
+        or Spirit.objects.order_by("threshold").first()
+    )
+
+
 @transaction.atomic
-def apply_placement(profile, test: Test, answers: list[dict]):
+def apply_placement(profile, answers: list, test: Test = None):
     """
-    answers: [{"question_id": int, "option_id": int}, ...]
-    Считает балл, профиль навыков, присваивает духа, сохраняет результат.
-    Возвращает dict с результатом (под контракт API).
+    answers: [{"question_id": int, "option_id": int}, …] — трасса адаптивного теста.
+    Считает уровень JLPT/CEFR, разбивку по секциям, навыки и духа-проводника.
     """
-    # Допустимые вопросы теста + их правильные варианты
-    items = test.items.select_related("question").all()
-    questions = {it.question_id: it.question for it in items}
+    result = placement_module.score(answers, profile=profile)
+    skills = placement_module.skills_from_sections(result["sections"])
 
-    per_skill = {f: {"c": 0, "t": 0} for f in SKILL_FIELDS}
-    score = 0
-    for ans in answers:
-        q = questions.get(ans.get("question_id"))
-        if not q:
-            continue
-        correct = q.correct_option
-        skill = q.skill if q.skill in per_skill else "vocab"
-        per_skill[skill]["t"] += 1
-        if correct and ans.get("option_id") == correct.id:
-            score += 1
-            per_skill[skill]["c"] += 1
-
-    total = len(questions)
-    # Навыки: базовый 15 + до 85 по доле правильных (как во фронтенде)
-    skills = {}
-    for f in SKILL_FIELDS:
-        d = per_skill[f]
-        skills[f] = round(15 + 85 * (d["c"] / d["t"])) if d["t"] else 15
-
-    spirit = spirit_for_score(score)
+    spirit = spirit_for_level(result["jlpt_level"])
     profile.spirit = spirit
     profile.set_skills(skills)
     profile.placement_completed = True
-    award_xp(profile, score * 15, "Тест",
-             f"Уровень: {spirit.name if spirit else '—'} ({score}/{total})")
+    profile.jlpt_level = result["jlpt_level"]
+    profile.cefr_level = result["cefr_level"]
+
+    # Награда растёт с уровнем: за N2 логично получить больше, чем за кану.
+    xp = 40 + result["level_index"] * 30 + result["score"] * 5
+    award_xp(profile, xp, "Тест",
+             f"Уровень {result['jlpt_level']} · {result['score']}/{result['total']}")
 
     PlacementResult.objects.create(
         profile=profile, test=test, spirit=spirit,
-        score=score, total=total, skills_snapshot=skills,
+        score=result["score"], total=result["total"], skills_snapshot=skills,
+        jlpt_level=result["jlpt_level"], cefr_level=result["cefr_level"],
+        sections_snapshot=result["sections"],
     )
-    return {"score": score, "total": total, "xp_awarded": score * 15,
-            "spirit": spirit, "skills": skills,
-            "new_achievements": check_achievements(profile)}
+    return {
+        **result,
+        "xp_awarded": xp,
+        "spirit": spirit,
+        "skills": skills,
+        "new_achievements": check_achievements(profile),
+    }
 
 
 # уроки
@@ -235,12 +278,56 @@ def reset_progress(profile):
     profile.lesson_progress.all().delete()
     profile.placement_results.all().delete()
     profile.achievements.all().delete()
+    profile.srs_cards.all().delete()
     profile.xp = 0
     profile.streak = 0
+    profile.best_streak = 0
     profile.last_active_date = None
     profile.kana_learned = 0
     profile.placement_completed = False
+    profile.jlpt_level = ""
+    profile.cefr_level = ""
+    profile.daily_xp = 0
+    profile.daily_xp_date = None
+    profile.streak_freezes = 1
+    profile.streak_freeze_granted = None
     profile.spirit = None
     for f in SKILL_FIELDS:
         setattr(profile, f"skill_{f}", 0)
     profile.save()
+
+
+# уровни XP
+# Ступень N требует 100·N XP сверх предыдущей: 100, 300, 600, 1000, …
+def xp_level(xp: int) -> dict:
+    """Игровой уровень по общему XP: номер, прогресс до следующего и границы."""
+    level, spent, need = 1, 0, 100
+    while xp >= spent + need:
+        spent += need
+        level += 1
+        need = 100 * level
+    return {
+        "level": level,
+        "into_level": xp - spent,
+        "level_span": need,
+        "percent": round(100 * (xp - spent) / need) if need else 0,
+        "next_at": spent + need,
+    }
+
+
+# SRS
+@transaction.atomic
+def review_card(profile, deck: str, item_id: int, grade: str):
+    """Повторение карточки: SM-2 + XP за верный ответ + серия."""
+    result = srs.review(profile, deck, item_id, grade)
+    xp = 0
+    new_ach = []
+    if result["correct"]:
+        # «Легко» на давно знакомой карточке даёт меньше, чем честное «хорошо».
+        xp = 3 if result["repetitions"] > 3 else 5
+        award_xp(profile, xp, "Повторение", f"{deck} · карточка #{item_id}")
+        new_ach = check_achievements(profile)
+    result["xp_awarded"] = xp
+    result["xp_total"] = profile.xp
+    result["new_achievements"] = new_ach
+    return result

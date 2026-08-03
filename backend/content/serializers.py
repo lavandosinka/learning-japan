@@ -4,7 +4,19 @@
 """
 from rest_framework import serializers
 
-from .models import Achievement, AnswerOption, Lesson, LessonStep, Question, Spirit, Test
+from .models import (
+    Achievement,
+    AnswerOption,
+    GrammarPoint,
+    KanaChar,
+    KanjiEntry,
+    Lesson,
+    LessonStep,
+    Question,
+    Spirit,
+    Test,
+    VocabEntry,
+)
 
 
 class AchievementSerializer(serializers.ModelSerializer):
@@ -35,17 +47,68 @@ class PublicQuestionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Question
-        fields = ["id", "category", "skill", "prompt", "glyph", "options"]
+        fields = [
+            "id", "category", "skill", "jlpt_level", "prompt", "glyph",
+            "passage", "audio_text", "options",
+        ]
+
+
+# каталоги
+class KanaCharSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = KanaChar
+        fields = [
+            "id", "char", "script", "group", "romaji", "cyrillic",
+            "row", "column", "stroke_count", "mnemonic",
+        ]
+
+
+class VocabSerializer(serializers.ModelSerializer):
+    display = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = VocabEntry
+        fields = [
+            "id", "word", "kanji_form", "display", "romaji", "meaning",
+            "jlpt_level", "part_of_speech", "example_jp", "example_ru", "topic",
+        ]
+
+
+class KanjiListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = KanjiEntry
+        fields = ["id", "char", "meaning", "on_readings", "kun_readings",
+                  "jlpt_level", "stroke_count"]
+
+
+class KanjiDetailSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = KanjiEntry
+        fields = [
+            "id", "char", "meaning", "on_readings", "kun_readings", "jlpt_level",
+            "stroke_count", "radicals", "mnemonic", "examples", "grade",
+        ]
+
+
+class GrammarSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GrammarPoint
+        fields = [
+            "id", "slug", "pattern", "title", "jlpt_level", "meaning",
+            "formation", "explanation", "examples", "topic",
+        ]
 
 
 # уроки
 class LessonListSerializer(serializers.ModelSerializer):
     steps_count = serializers.IntegerField(source="steps.count", read_only=True)
+    phase_label = serializers.CharField(source="get_phase_display", read_only=True)
 
     class Meta:
         model = Lesson
         fields = [
             "slug", "kanji", "title", "subtitle", "description",
+            "phase", "phase_label", "jlpt_level", "unit", "order",
             "minutes", "xp_reward", "accent_color", "steps_count",
         ]
 
@@ -64,7 +127,16 @@ class LessonQuizQuestionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Question
-        fields = ["id", "prompt", "glyph", "options"]
+        fields = ["id", "prompt", "glyph", "passage", "audio_text",
+                  "explanation", "options"]
+
+
+# Шаги, у которых есть прикреплённый вопрос.
+QUESTION_STEPS = (
+    LessonStep.StepType.QUIZ,
+    LessonStep.StepType.READING,
+    LessonStep.StepType.LISTENING,
+)
 
 
 class LessonStepSerializer(serializers.ModelSerializer):
@@ -74,18 +146,21 @@ class LessonStepSerializer(serializers.ModelSerializer):
         model = LessonStep
         fields = [
             "order", "step_type", "text", "glyph", "romaji",
-            "hint", "kana_reward", "question",
+            "hint", "kana_reward", "examples", "question",
         ]
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
         # Чистим пустые поля по типу шага, чтобы ответ был лаконичным
-        if instance.step_type != LessonStep.StepType.QUIZ:
+        if instance.step_type not in QUESTION_STEPS:
             data.pop("question", None)
-        if instance.step_type not in (LessonStep.StepType.FLASH,):
+        if instance.step_type not in (LessonStep.StepType.FLASH,
+                                      LessonStep.StepType.GRAMMAR):
             for f in ("glyph", "romaji", "hint"):
                 if not data.get(f):
                     data.pop(f, None)
+        if not data.get("examples"):
+            data.pop("examples", None)
         if not data.get("kana_reward"):
             data.pop("kana_reward", None)
         if not data.get("text"):
@@ -95,11 +170,13 @@ class LessonStepSerializer(serializers.ModelSerializer):
 
 class LessonDetailSerializer(serializers.ModelSerializer):
     steps = LessonStepSerializer(many=True, read_only=True)
+    phase_label = serializers.CharField(source="get_phase_display", read_only=True)
 
     class Meta:
         model = Lesson
         fields = [
             "slug", "kanji", "title", "subtitle", "description",
+            "phase", "phase_label", "jlpt_level", "unit",
             "minutes", "xp_reward", "accent_color", "steps",
         ]
 

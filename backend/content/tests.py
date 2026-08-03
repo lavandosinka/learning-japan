@@ -24,8 +24,10 @@ class AdminAnswerValidationTests(TestCase):
         data = {
             # поля самого вопроса
             "kind": question.kind, "skill": question.skill,
+            "jlpt_level": question.jlpt_level,
             "category": question.category, "difficulty": question.difficulty,
             "prompt": question.prompt, "glyph": question.glyph,
+            "passage": question.passage, "audio_text": question.audio_text,
             "explanation": question.explanation,
             "is_published": "on" if question.is_published else "",
             "order": question.order,

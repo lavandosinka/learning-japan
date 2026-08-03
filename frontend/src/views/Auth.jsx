@@ -1,23 +1,9 @@
-/* Вход / регистрация студента. Стилизовано существующими классами макета
-   (.quiz-wrap, .paper, .btn) + аккуратные инлайновые стили полей под палитру. */
+/* Вход и регистрация студента. */
 import { useState } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import { errorMessage } from "../api";
 import { useToast } from "../ui";
-
-const inputStyle = {
-  width: "100%",
-  padding: "13px 16px",
-  borderRadius: "12px",
-  border: "1.5px solid var(--line)",
-  background: "var(--washi-2)",
-  fontFamily: "var(--sans)",
-  fontSize: "15px",
-  color: "var(--sumi)",
-  marginTop: "6px",
-};
-const labelStyle = { display: "block", fontSize: "13.5px", color: "var(--ink-2)", marginBottom: "2px" };
 
 export default function Auth() {
   const [mode, setMode] = useState("login"); // login | register
@@ -28,7 +14,7 @@ export default function Auth() {
   const nav = useNavigate();
   const loc = useLocation();
   const toast = useToast();
-  const dest = loc.state?.from || "/profile";
+  const dest = loc.state?.from || "/home";
 
   const upd = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -54,7 +40,7 @@ export default function Auth() {
 
   return (
     <section className="quiz-wrap">
-      <div className="quiz-card paper" style={{ width: "min(460px, 100%)" }}>
+      <div className="card auth-card" style={{ width: "min(460px, 100%)" }}>
         <div className="quiz-top">
           <span className="hanko-sm">{mode === "login" ? "入" : "新"}</span>
           <div className="quiz-meta">
@@ -62,7 +48,7 @@ export default function Auth() {
           </div>
         </div>
 
-        <div className="seg" role="tablist" aria-label="Способ входа">
+        <div className="seg block" role="tablist" aria-label="Способ входа">
           <button type="button" role="tab" aria-selected={mode === "login"}
             className={"seg-btn" + (mode === "login" ? " active" : "")}
             onClick={() => { setMode("login"); setErr(""); }}>Вход</button>
@@ -71,39 +57,44 @@ export default function Auth() {
             onClick={() => { setMode("register"); setErr(""); }}>Регистрация</button>
         </div>
 
+        {err && <p className="form-error">{err}</p>}
+
         <form onSubmit={submit}>
-          <label style={labelStyle}>Имя пользователя
-            <input style={inputStyle} value={form.username} onChange={upd("username")}
+          <div className="form-field">
+            <label htmlFor="af-username">Имя пользователя</label>
+            <input id="af-username" value={form.username} onChange={upd("username")}
               autoComplete="username" required />
-          </label>
+          </div>
+
           {mode === "register" && (
             <>
-              <div style={{ height: 14 }} />
-              <label style={labelStyle}>Email
-                <input style={inputStyle} type="email" value={form.email} onChange={upd("email")}
+              <div className="form-field">
+                <label htmlFor="af-email">Email</label>
+                <input id="af-email" type="email" value={form.email} onChange={upd("email")}
                   autoComplete="email" required />
-              </label>
-              <div style={{ height: 14 }} />
-              <label style={labelStyle}>Отображаемое имя
-                <input style={inputStyle} value={form.display_name} onChange={upd("display_name")} />
-              </label>
+              </div>
+              <div className="form-field">
+                <label htmlFor="af-name">Отображаемое имя</label>
+                <input id="af-name" value={form.display_name} onChange={upd("display_name")} />
+              </div>
             </>
           )}
-          <div style={{ height: 14 }} />
-          <label style={labelStyle}>Пароль
-            <input style={inputStyle} type="password" value={form.password} onChange={upd("password")}
-              autoComplete={mode === "login" ? "current-password" : "new-password"} required />
-          </label>
 
-          {err && <p style={{ color: "var(--shu)", fontSize: 14, marginTop: 14 }}>{err}</p>}
+          <div className="form-field">
+            <label htmlFor="af-password">Пароль</label>
+            <input id="af-password" type="password" value={form.password}
+              onChange={upd("password")}
+              autoComplete={mode === "login" ? "current-password" : "new-password"} required />
+          </div>
 
           <button className="btn btn-primary block" type="submit" disabled={busy}
-            style={{ marginTop: 22 }}>
-            {busy ? "Подождите…" : mode === "login" ? "Войти" : "Создать аккаунт"} <span className="arrow">→</span>
+            style={{ marginTop: 20 }}>
+            {busy ? "Подождите…" : mode === "login" ? "Войти" : "Создать аккаунт"}
+            <span className="arrow">→</span>
           </button>
         </form>
 
-        <p style={{ textAlign: "center", marginTop: 16, fontSize: 13.5, color: "var(--sumi-soft)" }}>
+        <p style={{ textAlign: "center", marginTop: 14, fontSize: 13.5, color: "var(--text-muted)" }}>
           <Link to="/home" className="link">← на главную</Link>
         </p>
       </div>

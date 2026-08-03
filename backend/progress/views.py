@@ -1,21 +1,37 @@
-"""Вьюхи прогресса: приём ответов, завершение уроков, дашборд кабинета."""
+"""Вьюхи прогресса: приём ответов, завершение уроков, SRS, дашборд кабинета."""
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import generics, permissions, status, views
 from rest_framework.response import Response
 
 from accounts.models import KANA_TOTAL
 from accounts.serializers import SpiritMiniSerializer
 from content.models import Achievement, Lesson, Question, Test
-from content.serializers import AchievementSerializer
+from content.serializers import (
+    AchievementSerializer,
+    GrammarSerializer,
+    KanaCharSerializer,
+    KanjiDetailSerializer,
+    VocabSerializer,
+)
 
-from . import services
-from .models import ActivityLog, LessonProgress
+from . import services, srs
+from .models import ActivityLog, LessonProgress, SrsCard
 from .serializers import (
     ActivityLogSerializer,
     LessonCompleteSerializer,
     PlacementSubmitSerializer,
+    SrsReviewSerializer,
     TrainerAnswerSerializer,
 )
+
+# Колода → (модель каталога, сериализатор карточки).
+DECK_SERIALIZERS = {
+    SrsCard.Deck.VOCAB: VocabSerializer,
+    SrsCard.Deck.KANJI: KanjiDetailSerializer,
+    SrsCard.Deck.KANA: KanaCharSerializer,
+    SrsCard.Deck.GRAMMAR: GrammarSerializer,
+}
 
 AUTH = [permissions.IsAuthenticated]
 
@@ -25,19 +41,34 @@ def _profile(request):
 
 
 class PlacementSubmitView(views.APIView):
-    """POST /api/tests/placement/submit/ — расчёт результата теста."""
+    """
+    POST /api/tests/placement/submit/ — расчёт результата адаптивного теста.
+
+    Принимает трассу ответов; уровень JLPT/CEFR, разбивку по секциям и совет
+    считает сервер (клиенту правильные варианты никогда не отдавались).
+    """
 
     permission_classes = AUTH
 
     def post(self, request):
         ser = PlacementSubmitSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        test = get_object_or_404(Test, slug="placement", is_active=True)
-        result = services.apply_placement(_profile(request), test, ser.validated_data["answers"])
+        test = Test.objects.filter(slug="placement", is_active=True).first()
+        result = services.apply_placement(
+            _profile(request), ser.validated_data["answers"], test=test
+        )
         spirit = result["spirit"]
         return Response({
+            "jlpt_level": result["jlpt_level"],
+            "cefr_level": result["cefr_level"],
             "score": result["score"],
             "total": result["total"],
+            "accuracy": result["accuracy"],
+            "sections": result["sections"],
+            "section_labels": result["section_labels"],
+            "per_level": result["per_level"],
+            "advice": result["advice"],
+            "start_lesson": result["start_lesson"],
             "xp_awarded": result["xp_awarded"],
             "spirit": {
                 **SpiritMiniSerializer(spirit).data,
@@ -46,6 +77,69 @@ class PlacementSubmitView(views.APIView):
             "skills": result["skills"],
             "new_achievements": AchievementSerializer(result["new_achievements"], many=True).data,
         })
+
+
+class SrsQueueView(views.APIView):
+    """
+    GET /api/srs/queue/?deck=vocab&level=N5&limit=20 — очередь повторений.
+
+    Порядок: просроченные повторения → изучаемые → новые элементы каталога.
+    """
+
+    permission_classes = AUTH
+
+    def get(self, request):
+        deck = request.query_params.get("deck", SrsCard.Deck.VOCAB)
+        if deck not in DECK_SERIALIZERS:
+            return Response({"detail": "Неизвестная колода."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        level = (request.query_params.get("level") or "").upper()
+        try:
+            limit = int(request.query_params.get("limit", 20))
+        except (TypeError, ValueError):
+            limit = 20
+        limit = max(1, min(limit, 60))
+
+        profile = _profile(request)
+        ids, counts = srs.build_queue(profile, deck, level=level, limit=limit)
+        model = srs.DECK_MODELS[deck]
+        items = {obj.id: obj for obj in model.objects.filter(id__in=ids)}
+        cards = {
+            c.item_id: c
+            for c in SrsCard.objects.filter(profile=profile, deck=deck, item_id__in=ids)
+        }
+        serializer = DECK_SERIALIZERS[deck]
+
+        payload = []
+        for item_id in ids:
+            obj = items.get(item_id)
+            if obj is None:
+                continue
+            card = cards.get(item_id)
+            payload.append({
+                "item": serializer(obj).data,
+                "state": card.state if card else SrsCard.State.NEW,
+                "interval_days": card.interval_days if card else 0,
+                "repetitions": card.repetitions if card else 0,
+            })
+        return Response({"deck": deck, "counts": counts, "cards": payload})
+
+
+class SrsReviewView(views.APIView):
+    """POST /api/srs/review/ — оценка карточки (again / hard / good / easy)."""
+
+    permission_classes = AUTH
+
+    def post(self, request):
+        ser = SrsReviewSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        result = services.review_card(
+            _profile(request), data["deck"], data["item_id"], data["grade"]
+        )
+        result["new_achievements"] = AchievementSerializer(
+            result["new_achievements"], many=True).data
+        return Response(result)
 
 
 class LessonCompleteView(views.APIView):
@@ -103,17 +197,49 @@ class ProfileDashboardView(views.APIView):
                 "earned": a.code in earned,
                 "earned_at": earned.get(a.code),
             })
+        # Дневной счётчик обнуляется при смене даты (без записи в БД на чтение).
+        today = timezone.localdate()
+        daily_xp = p.daily_xp if p.daily_xp_date == today else 0
+
+        next_lesson = (
+            Lesson.objects.filter(is_published=True)
+            .exclude(progress__profile=p, progress__status=LessonProgress.Status.COMPLETED)
+            .order_by("order", "id")
+            .first()
+        )
+
         return Response({
             "xp": p.xp,
+            "level": services.xp_level(p.xp),
             "streak": p.streak,
+            "best_streak": p.best_streak,
+            "streak_freezes": p.streak_freezes,
+            "daily": {
+                "xp": daily_xp,
+                "goal": p.daily_goal,
+                "percent": min(100, round(100 * daily_xp / p.daily_goal))
+                if p.daily_goal else 0,
+            },
             "kana_learned": p.kana_learned,
             "kana_total": KANA_TOTAL,
             "placement_completed": p.placement_completed,
+            "jlpt_level": p.jlpt_level,
+            "cefr_level": p.cefr_level,
             "spirit": SpiritMiniSerializer(p.spirit).data if p.spirit else None,
             "skills": p.skills,
             "weekly": services.weekly_activity(p),
-            "lessons": {"completed": completed, "total": Lesson.objects.filter(
-                is_published=True).count()},
+            "srs": srs.deck_stats(p),
+            "lessons": {
+                "completed": completed,
+                "total": Lesson.objects.filter(is_published=True).count(),
+                "next": {
+                    "slug": next_lesson.slug,
+                    "title": next_lesson.title,
+                    "kanji": next_lesson.kanji,
+                    "minutes": next_lesson.minutes,
+                    "accent_color": next_lesson.accent_color,
+                } if next_lesson else None,
+            },
             "overall_percent": p.overall_percent,
             "achievements": achievements,
             "achievements_earned": len(earned),

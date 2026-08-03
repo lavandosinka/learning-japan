@@ -23,16 +23,28 @@ API_ENDPOINTS = [
     ]},
     {"group": "Контент (чтение)", "items": [
         ("GET", "/api/spirits/", "публичный", "Справочник духов-уровней"),
+        ("GET", "/api/curriculum/", "публичный", "Учебный план по фазам и блокам (азбуки → N5 → … → N1)"),
         ("GET", "/api/lessons/", "публичный", "Список опубликованных уроков"),
         ("GET", "/api/lessons/{slug}/", "публичный", "Урок со всеми шагами"),
-        ("GET", "/api/tests/placement/", "публичный", "Вводный тест (без правильных ответов)"),
-        ("GET", "/api/trainer/random/?count=N", "публичный", "N случайных заданий тренажёра (1–30)"),
+        ("GET", "/api/tests/placement/", "публичный", "Вводный тест списком (совместимость)"),
+        ("GET", "/api/tests/placement/pool/", "публичный", "Пул адаптивного теста: уровень × секция"),
+        ("GET", "/api/trainer/random/?count=N&level=N5", "публичный", "N случайных заданий тренажёра (1–30)"),
+    ]},
+    {"group": "Каталоги (чтение)", "items": [
+        ("GET", "/api/kana/?script=hiragana", "публичный", "Таблица каны: знаки, ромадзи, мнемоники"),
+        ("GET", "/api/vocab/?level=N5&topic=…", "публичный", "Лексика уровня с примерами"),
+        ("GET", "/api/kanji/?level=N5", "публичный", "Список кандзи уровня"),
+        ("GET", "/api/kanji/{char}/", "публичный", "Разбор знака: радикалы, чтения, слова"),
+        ("GET", "/api/grammar/?level=N5", "публичный", "Грамматические конструкции уровня"),
+        ("GET", "/api/grammar/{slug}/", "публичный", "Одна конструкция с примерами"),
     ]},
     {"group": "Прогресс (запись)", "items": [
-        ("POST", "/api/tests/placement/submit/", "студент", "Отправка ответов → дух + профиль навыков"),
+        ("POST", "/api/tests/placement/submit/", "студент", "Трасса адаптивного теста → JLPT/CEFR + разбивка"),
         ("POST", "/api/lessons/{slug}/complete/", "студент", "Завершение урока (+XP, кана)"),
         ("POST", "/api/trainer/answer/", "студент", "Проверка ответа тренажёра (+XP, серия)"),
-        ("GET", "/api/profile/", "студент", "Дашборд кабинета (XP, навыки, активность)"),
+        ("GET", "/api/srs/queue/?deck=vocab&level=N5", "студент", "Очередь повторений: новые + к повтору"),
+        ("POST", "/api/srs/review/", "студент", "Оценка карточки SM-2 (again/hard/good/easy)"),
+        ("GET", "/api/profile/", "студент", "Дашборд кабинета (XP, уровень, навыки, SRS)"),
         ("GET", "/api/profile/activity/?page=N", "студент", "Лента активности (пагинация)"),
         ("POST", "/api/profile/reset/", "студент", "Сброс прогресса студента"),
     ]},
@@ -62,9 +74,14 @@ def api_docs(request):
     ]
     quick_links = [
         ("Справочник духов", _safe("content:spirits")),
+        ("Учебный план", _safe("content:curriculum")),
         ("Список уроков", _safe("content:lessons")),
-        ("Вводный тест", _safe("content:placement")),
+        ("Пул адаптивного теста", _safe("content:placement-pool")),
         ("Тренажёр (случайные)", _safe("content:trainer-random")),
+        ("Таблица каны", _safe("content:kana")),
+        ("Лексика", _safe("content:vocab")),
+        ("Кандзи", _safe("content:kanji")),
+        ("Грамматика", _safe("content:grammar")),
     ]
     return render(request, "api_docs.html", {
         "groups": groups,
